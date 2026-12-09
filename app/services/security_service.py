@@ -132,8 +132,10 @@ def list_tenants_for_org(
     """
     Контрагенты (ПД) со счётчиками по реестрам СБ.
 
-    only_with_presence=True — только те, у кого есть правила или брони
-    на площадках выбранного учреждения.
+    only_with_presence=True — только те, у кого есть действующие брони
+    (не отменённые и ещё не закончившиеся) или действующие правила
+    на площадках выбранного учреждения. Прошедшие брони и архивные
+    правила в список не тянут.
     """
     _require_security_view(user_id=user_id, role_code=role_code, org_id=int(org_id))
 
@@ -156,18 +158,22 @@ def list_tenants_for_org(
                 (
                   EXISTS (
                     SELECT 1
-                      FROM public.tenant_recurring_rules r
-                      JOIN public.venue_units vu ON vu.id = r.venue_unit_id
-                      JOIN public.venues v ON v.id = vu.venue_id
-                     WHERE r.tenant_id = t.id
+                      FROM public.bookings b
+                      JOIN public.venues v ON v.id = b.venue_id
+                     WHERE b.tenant_id = t.id
                        AND v.org_id = %(org_id)s
+                       AND b.status <> 'cancelled'
+                       AND b.ends_at >= now()
                   )
                   OR EXISTS (
                     SELECT 1
-                      FROM public.bookings b
-                      JOIN public.venues v2 ON v2.id = b.venue_id
-                     WHERE b.tenant_id = t.id
+                      FROM public.tenant_recurring_rules r
+                      JOIN public.venue_units vu ON vu.id = r.venue_unit_id
+                      JOIN public.venues v2 ON v2.id = vu.venue_id
+                     WHERE r.tenant_id = t.id
                        AND v2.org_id = %(org_id)s
+                       AND r.is_active = true
+                       AND COALESCE(r.valid_to, CURRENT_DATE) >= CURRENT_DATE
                   )
                 )
             """
