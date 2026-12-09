@@ -38,7 +38,7 @@ jobs:
           pyinstaller --noconfirm --clean SportSchedule.spec
 
       - name: Upload Windows artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: SportSchedule-windows
           path: dist/SportSchedule.exe
@@ -74,7 +74,7 @@ jobs:
           zip -r SportSchedule-macos.zip SportSchedule.app
 
       - name: Upload macOS artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: SportSchedule-macos
           path: dist/SportSchedule-macos.zip
