@@ -128,6 +128,7 @@ def list_tenants_for_org(
     search: str = "",
     include_inactive: bool = False,
     only_with_presence: bool = True,
+    tenant_kind: Optional[str] = None,
 ) -> List[TenantSecuritySummary]:
     """
     Контрагенты (ПД) со счётчиками по реестрам СБ.
@@ -136,6 +137,9 @@ def list_tenants_for_org(
     (не отменённые и ещё не закончившиеся) или действующие правила
     на площадках выбранного учреждения. Прошедшие брони и архивные
     правила в список не тянут.
+
+    tenant_kind=None — показать все контрагенты (и юрлица, и физлица);
+    'legal' / 'person' — только нужный тип.
     """
     _require_security_view(user_id=user_id, role_code=role_code, org_id=int(org_id))
 
@@ -145,7 +149,12 @@ def list_tenants_for_org(
         conn = get_conn()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             params = {"org_id": int(org_id)}
-            where = ["t.tenant_kind = 'person'"]
+            where = ["TRUE"]
+
+            kind = (tenant_kind or "").strip().lower()
+            if kind in ("legal", "person"):
+                where.append("t.tenant_kind = %(tenant_kind)s")
+                params["tenant_kind"] = kind
 
             if not include_inactive:
                 where.append("t.is_active = true")
@@ -206,7 +215,7 @@ def list_tenants_for_org(
                 TenantSecuritySummary(
                     tenant_id=int(r["id"]),
                     tenant_name=str(r["name"]),
-                    tenant_kind=str(r.get("tenant_kind") or "person"),
+                    tenant_kind=str(r.get("tenant_kind") or "legal"),
                     athletes_total=int(r["athletes_total"] or 0),
                     athletes_active=int(r["athletes_active"] or 0),
                     vehicles_total=int(r["vehicles_total"] or 0),
