@@ -58,6 +58,11 @@ from app.services.security_service import (
 from app.services.users_service import AuthUser
 
 
+def _kind_short(tenant_kind: str) -> str:
+    """Короткая подпись типа контрагента для таблицы СБ."""
+    return "Физ." if (tenant_kind or "").strip().lower() == "person" else "Юр."
+
+
 def _qdate_or_none(edit: QDateEdit) -> Optional[date]:
     """QDateEdit с пустым значением возвращает невалидную дату — это None."""
     qd = edit.date()
@@ -303,6 +308,14 @@ class SecurityPage(QWidget):
         self.cb_inactive = QCheckBox("Архив")
         self.cb_inactive.stateChanged.connect(lambda *_: self.reload())
 
+        # фильтр по типу контрагента: юрлица тоже должны быть в списке
+        self.cmb_kind = QComboBox()
+        self.cmb_kind.addItem("Все контрагенты", None)
+        self.cmb_kind.addItem("Юр. лица", "legal")
+        self.cmb_kind.addItem("Физ. лица", "person")
+        self.cmb_kind.setToolTip("Фильтр по типу контрагента")
+        self.cmb_kind.currentIndexChanged.connect(lambda *_: self.reload())
+
         self.cb_presence = QCheckBox("Только бывающие здесь")
         self.cb_presence.setChecked(True)
         self.cb_presence.setToolTip(
@@ -322,15 +335,16 @@ class SecurityPage(QWidget):
         top.addWidget(QLabel("Учреждение:"))
         top.addWidget(self.cmb_org, 1)
         top.addWidget(self.ed_search, 1)
+        top.addWidget(self.cmb_kind)
         top.addWidget(self.cb_presence)
         top.addWidget(self.cb_inactive)
         top.addWidget(self.btn_refresh)
 
         # ── левый список контрагентов ──────────────────────────────────────
-        self.tbl_tenants = QTableWidget(0, 4)
+        self.tbl_tenants = QTableWidget(0, 5)
         self.tbl_tenants.setObjectName("securityTenantsTable")
         self.tbl_tenants.setHorizontalHeaderLabels(
-            ["Контрагент", "Спортсмены", "Автомобили", ""]
+            ["Контрагент", "Тип", "Спортсмены", "Автомобили", ""]
         )
         self.tbl_tenants.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.tbl_tenants.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -346,6 +360,7 @@ class SecurityPage(QWidget):
         h1.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         h1.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
         h1.setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
+        h1.setSectionResizeMode(4, QHeaderView.ResizeMode.ResizeToContents)
 
         self.lbl_tenant_hint = QLabel("Выберите контрагента слева")
         self.lbl_tenant_hint.setObjectName("scheduleMeta")
@@ -553,6 +568,7 @@ class SecurityPage(QWidget):
                 search=self.ed_search.text(),
                 include_inactive=self.cb_inactive.isChecked(),
                 only_with_presence=self.cb_presence.isChecked(),
+                tenant_kind=self.cmb_kind.currentData(),
             )
         except Exception as e:
             QMessageBox.critical(
@@ -565,7 +581,7 @@ class SecurityPage(QWidget):
         if not self._tenants:
             self.lbl_tenant_hint.setText(
                 "Контрагентов не найдено. "
-                "Снимите «Только бывающие здесь» или измените поиск."
+                "Снимите «Только бывающие здесь», смените тип или измените поиск."
             )
         else:
             self.lbl_tenant_hint.setText(
@@ -591,21 +607,29 @@ class SecurityPage(QWidget):
             it_name.setData(Qt.ItemDataRole.UserRole, t)
             tbl.setItem(r, 0, it_name)
 
+            it_kind = QTableWidgetItem(_kind_short(t.tenant_kind))
+            it_kind.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+            it_kind.setForeground(QColor(226, 232, 240, 150))
+            it_kind.setToolTip(
+                "Юридическое лицо" if t.tenant_kind == "legal" else "Физическое лицо"
+            )
+            tbl.setItem(r, 1, it_kind)
+
             ath = QTableWidgetItem(f"{t.athletes_active} / {t.athletes_total}")
             ath.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             if t.athletes_total == 0:
                 ath.setForeground(QColor(226, 232, 240, 105))
-            tbl.setItem(r, 1, ath)
+            tbl.setItem(r, 2, ath)
 
             veh = QTableWidgetItem(f"{t.vehicles_active} / {t.vehicles_total}")
             veh.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             if t.vehicles_total == 0:
                 veh.setForeground(QColor(226, 232, 240, 105))
-            tbl.setItem(r, 2, veh)
+            tbl.setItem(r, 3, veh)
 
             mark = QTableWidgetItem("" if (t.athletes_total or t.vehicles_total) else "не заполнено")
             mark.setForeground(QColor(245, 158, 11, 200))
-            tbl.setItem(r, 3, mark)
+            tbl.setItem(r, 4, mark)
 
         tbl.blockSignals(False)
 
