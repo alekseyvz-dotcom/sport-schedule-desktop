@@ -306,8 +306,9 @@ class SecurityPage(QWidget):
         self.cb_presence = QCheckBox("Только бывающие здесь")
         self.cb_presence.setChecked(True)
         self.cb_presence.setToolTip(
-            "Показывать только тех, у кого есть правила или занятия "
-            "на площадках выбранного учреждения"
+            "Показывать только тех, у кого есть действующие брони или действующие "
+            "правила на площадках выбранного учреждения.\n"
+            "Прошедшие брони и архивные правила не учитываются."
         )
         self.cb_presence.stateChanged.connect(lambda *_: self.reload())
 
